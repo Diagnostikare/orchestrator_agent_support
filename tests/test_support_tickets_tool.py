@@ -308,6 +308,16 @@ def test_ver_ticket_404(llamadas, configurado):
 # --- crear_ticket -----------------------------------------------------------
 
 
+def test_crear_devuelve_el_folio_para_darselo_al_usuario(llamadas, configurado):
+    """El folio es lo que el usuario ve en WhatsApp, correos y Slack. Si el
+    resumen lo descarta, el modelo solo tiene el `id` interno para dictarle."""
+    llamadas.responder({"status": "ok", "data": {"id": 12, "folio": "7KQ2M9XA"}})
+
+    resultado = st.crear_ticket("No puedo entrar", "Error 500", "otro", "", FakeContext())
+
+    assert resultado["ticket"]["folio"] == "7KQ2M9XA"
+
+
 def test_crear_manda_el_ticket_con_la_identidad_de_la_sesion(llamadas, configurado):
     llamadas.responder({"status": "ok", "data": {"id": 12, "enhanced_subject": "No puedo entrar"}})
 

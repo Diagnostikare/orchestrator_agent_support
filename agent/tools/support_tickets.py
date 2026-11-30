@@ -66,8 +66,14 @@ MAX_TICKETS = 5
 # Los campos que el modelo necesita para hablar del ticket. El serializer
 # devuelve bastante mas (node ids de GitHub, timestamps, metadata): nada de eso
 # le sirve para conversar y todo ocupa contexto.
+#
+# `folio` es el identificador que ve el usuario: el que core-api pone en las
+# plantillas de WhatsApp, en el asunto de los correos y en Slack. El `id` es la
+# llave interna y es la que piden `ver_ticket` y el `show`; al usuario se le da
+# el folio, porque es con lo que soporte lo va a encontrar cuando responda.
 CAMPOS_VISIBLES = (
     "id",
+    "folio",
     "enhanced_subject",
     "classification",
     "channel",
@@ -346,7 +352,7 @@ def consultar_mis_tickets(tool_context: ToolContext) -> dict:
     Returns:
       status: "ok" | "sin_tickets" | "sin_perfil" | "requiere_sesion" |
         "no_configurado" | "error".
-      tickets: lista de {id, enhanced_subject, classification, channel,
+      tickets: lista de {id, folio, enhanced_subject, classification, channel,
         pending_github_push, created_at}, del mas reciente al mas viejo.
     """
     identidad = _identidad(tool_context.state)
@@ -390,7 +396,7 @@ def ver_ticket(ticket_id: int, tool_context: ToolContext) -> dict:
     Returns:
       status: "ok" | "no_encontrado" | "sin_perfil" | "requiere_sesion" |
         "no_configurado" | "error".
-      ticket: {id, enhanced_subject, enhanced_body, classification, channel,
+      ticket: {id, folio, enhanced_subject, enhanced_body, classification, channel,
         pending_github_push, created_at} y, si el ticket ya fue clasificado,
         `user_summary`: el resumen escrito para el usuario, que es el que hay
         que leerle a el. `enhanced_body` es la nota interna del equipo.
@@ -495,7 +501,7 @@ def crear_ticket(
 
     Usala cuando no puedas resolver algo con la documentacion y el usuario
     quiera que alguien lo revise. Confirmale ANTES de crearlo, y despues dile
-    el numero que devuelve esta tool.
+    el `folio` que devuelve esta tool (no el `id`, que es interno).
 
     Args:
       asunto: una linea que resuma el problema, en las palabras del usuario.
@@ -509,7 +515,8 @@ def crear_ticket(
 
     Returns:
       status: "ok" | "invalido" | "sin_perfil" | "no_configurado" | "error".
-      ticket: {id, enhanced_subject, ...} del ticket creado.
+      ticket: {id, folio, enhanced_subject, ...} del ticket creado. `folio` es
+        el que se le dice al usuario.
     """
     identidad = _identidad(tool_context.state)
     if not identidad:
@@ -545,5 +552,8 @@ def crear_ticket(
         return _fallo(respuesta, "abrir el ticket")
 
     ticket = respuesta.get("data") or {}
-    logger.info("crear_ticket -> #%s para %s", ticket.get("id"), _etiqueta(identidad))
+    logger.info(
+        "crear_ticket -> #%s (%s) para %s",
+        ticket.get("id"), ticket.get("folio"), _etiqueta(identidad),
+    )
     return {"status": "ok", "ticket": _resumen(ticket)}
