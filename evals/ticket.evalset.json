@@ -31,7 +31,7 @@
             "role": "model",
             "parts": [
               {
-                "text": "{\"enhanced_subject\": \"Asesoria marcada como no atendida: el usuario nunca recibio la llamada del medico\", \"enhanced_body\": \"**Reporte del usuario**\\n\\nVictor (+525539706542) reporta por WhatsApp que nunca recibio la llamada del medico para su asesoria: estuvo esperando y no entro ninguna llamada. Despues vio que la asesoria quedo marcada como \\\"no atendida\\\". El motivo seleccionado en el flujo fue `asesoria` / submotivo `se_corto`, sitio `saludgs`. No adjunto evidencias (0).\\n\\n**Que esperaba**\\n\\nRecibir la llamada del medico en el horario de su asesoria. Pregunta como programar otra o reagendar.\\n\\n**Datos faltantes**\\n\\n- Fecha y hora programadas de la asesoria y folio o ID\\n- Numero y canal por el que esperaba la llamada\\n- Si la llamada entro y se corto, o si nunca entro (el submotivo dice `se_corto`, el texto dice que nunca llego)\\n- Si la asesoria fue cobrada\", \"classification\": \"scheduling\", \"priority\": \"high\", \"severity\": \"S2\", \"sla_resolution\": \"8 horas habiles\", \"user_summary\": \"Entiendo, Victor: te quedaste esperando la llamada del medico y nunca entro, y ademas tu asesoria aparece como no atendida. Ya registramos tu reporte con todo lo que nos contaste para que el equipo lo revise y te ayude a agendar de nuevo. Si tienes a la mano la fecha y hora en que estaba programada, mandanosla y nos sirve mucho.\"}"
+                "text": "{\"enhanced_subject\": \"Asesoria marcada como no atendida: el usuario nunca recibio la llamada del medico\", \"enhanced_body\": \"**Reporte del usuario**\\n\\nVictor (+525539706542) reporta por WhatsApp que nunca recibio la llamada del medico para su asesoria: estuvo esperando y no entro ninguna llamada. Despues vio que la asesoria quedo marcada como \\\"no atendida\\\". El motivo seleccionado en el flujo fue `asesoria` / submotivo `se_corto`, sitio `saludgs`. No adjunto evidencias (0).\\n\\n**Que esperaba**\\n\\nRecibir la llamada del medico en el horario de su asesoria. Pregunta como programar otra o reagendar.\\n\\n**Datos faltantes**\\n\\n- Fecha y hora programadas de la asesoria y folio o ID\\n- Numero y canal por el que esperaba la llamada\\n- Si la llamada entro y se corto, o si nunca entro (el submotivo dice `se_corto`, el texto dice que nunca llego)\\n- Si la asesoria fue cobrada\", \"classification\": \"scheduling\", \"priority\": \"medium\", \"severity\": \"S3\", \"sla_resolution\": \"3 días hábiles\", \"user_summary\": \"Entiendo, Victor: te quedaste esperando la llamada del medico y nunca entro, y ademas tu asesoria aparece como no atendida. Ya registramos tu reporte con todo lo que nos contaste para que el equipo lo revise y te ayude a agendar de nuevo. Si tienes a la mano la fecha y hora en que estaba programada, mandanosla y nos sirve mucho.\"}"
               }
             ]
           }
@@ -66,7 +66,41 @@
             "role": "model",
             "parts": [
               {
-                "text": "{\"enhanced_subject\": \"Receta de una consulta del martes no aparece en la app ni llego por correo\", \"enhanced_body\": \"**Reporte del usuario**\\n\\nVictor (victor@example.com) reporta por el canal web que tuvo su consulta el martes y el medico le dijo que le enviaria la receta por la app, pero no le aparece. Reviso tambien su correo y tampoco la encontro. La necesita para surtir el medicamento. Motivo `sin_receta`, sitio `saludgs`. Evidencias adjuntas: 1.\\n\\n**Que esperaba**\\n\\nVer la receta de esa consulta en la app, o recibirla por correo.\\n\\n**Datos faltantes**\\n\\n- Fecha exacta de la consulta y folio o ID\\n- Nombre del medico que la atendio\\n- Si la receta figura como emitida del lado del medico\", \"classification\": \"technical\", \"priority\": \"high\", \"severity\": \"S2\", \"sla_resolution\": \"8 horas habiles\", \"user_summary\": \"Ya vimos tu reporte: tuviste tu consulta el martes, el medico te dijo que te mandaba la receta por la app y no te aparece ni ahi ni en tu correo. Lo registramos con lo que nos contaste y el equipo va a revisar que paso con tu receta. Si recuerdas el nombre del medico que te atendio, escribenoslo y nos ayuda a encontrarla mas rapido.\"}"
+                "text": "{\"enhanced_subject\": \"Receta de una consulta del martes no aparece en la app ni llego por correo\", \"enhanced_body\": \"**Reporte del usuario**\\n\\nVictor (victor@example.com) reporta por el canal web que tuvo su consulta el martes y el medico le dijo que le enviaria la receta por la app, pero no le aparece. Reviso tambien su correo y tampoco la encontro. La necesita para surtir el medicamento. Motivo `sin_receta`, sitio `saludgs`. Evidencias adjuntas: 1.\\n\\n**Que esperaba**\\n\\nVer la receta de esa consulta en la app, o recibirla por correo.\\n\\n**Datos faltantes**\\n\\n- Fecha exacta de la consulta y folio o ID\\n- Nombre del medico que la atendio\\n- Si la receta figura como emitida del lado del medico\", \"classification\": \"technical\", \"priority\": \"medium\", \"severity\": \"S3\", \"sla_resolution\": \"3 días hábiles\", \"user_summary\": \"Ya vimos tu reporte: tuviste tu consulta el martes, el medico te dijo que te mandaba la receta por la app y no te aparece ni ahi ni en tu correo. Lo registramos con lo que nos contaste y el equipo va a revisar que paso con tu receta. Si recuerdas el nombre del medico que te atendio, escribenoslo y nos ayuda a encontrarla mas rapido.\"}"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "eval_id": "pwa_error_500_al_agendar",
+      "session_input": {
+        "app_name": "agent",
+        "user_id": "36",
+        "state": {
+          "task": "ticket_classification",
+          "profile": {
+            "user_id": "36",
+            "category": "standard"
+          }
+        }
+      },
+      "conversation": [
+        {
+          "user_content": {
+            "role": "user",
+            "parts": [
+              {
+                "text": "Asunto: Error al agendar\nCanal: web\nContacto: Victor (victor@example.com)\nMotivo: agenda\nSitio: saludgs\nEvidencias adjuntas: 1\n\ncada que le doy agendar en la app me sale \"Error 500 - Internal Server Error\" y no me deja continuar, ya lo intente varias veces desde ayer"
+              }
+            ]
+          },
+          "final_response": {
+            "role": "model",
+            "parts": [
+              {
+                "text": "{\"enhanced_subject\": \"Error 500 al intentar agendar una cita desde la app\", \"enhanced_body\": \"- **Canal:** web\\n- **Contacto:** Victor (victor@example.com)\\n- **Motivo:** agenda\\n- **Sitio:** saludgs\\n- **Evidencias adjuntas:** 1\\n\\n### Reporte\\nCada vez que el usuario presiona \\\"agendar\\\" en la app aparece el mensaje \\\"Error 500 - Internal Server Error\\\" y no puede continuar. Lo ha intentado varias veces desde ayer.\\n\\n### Datos faltantes\\n- Dispositivo y version de la app o navegador\\n- Especialidad y fecha que intentaba agendar\", \"classification\": \"technical\", \"priority\": \"high\", \"severity\": \"S2\", \"sla_resolution\": \"8 horas hábiles\", \"user_summary\": \"Entendimos que cada vez que intentas agendar en la app te aparece un error y no te deja continuar. Ya registramos tu reporte y el equipo de soporte lo va a revisar.\"}"
               }
             ]
           }
