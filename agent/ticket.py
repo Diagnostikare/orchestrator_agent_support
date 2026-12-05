@@ -132,7 +132,10 @@ preguntas de vuelta, no pidas mas informacion. Nadie va a contestarte.
 Antes de asignar `severity` y `priority`, llama a `buscar_documentacion` con la
 consulta "matriz de severidad tiempos de respuesta y resolucion S1 S2 S3 S4"
 para leer la matriz vigente del SLA, y decide con esa politica y no de memoria.
-De esa misma matriz sale `sla_resolution`.
+De esa misma matriz sale `sla_resolution`. Llamala UNA sola vez y solo para
+esa consulta: la `classification` y todo lo demas se deciden con las reglas de
+este prompt, no buscando en la documentacion. Despues de esa busqueda responde
+directo con el JSON.
 
 Elige primero la severidad (`severity`, S1-S4) y de ahi deriva `priority`. El
 SLA usa CUATRO severidades y `priority` tiene TRES valores. Colapsalas asi:
@@ -230,6 +233,9 @@ Reglas de salida:
 - `classification`: "billing" cobros, facturas y pagos; "scheduling" citas,
   agenda y horarios; "technical" errores, fallas y uso del producto; "other" lo
   que no encaje. Para los casos que se repiten, sin excepcion:
+  * Un error del sistema (404, 500, "error del servidor", pantalla de error)
+    o una caida del servicio -> "technical", aunque haya ocurrido al agendar,
+    pagar o en cualquier otra pantalla. Esta regla va antes que las demas.
   * No pudo entrar o conectarse a su asesoria, la llamada se corto, no se oia
     o no se veia -> "technical". Es una falla de acceso, no de agenda.
   * Nadie lo atendio o el profesional no llamo, no hay fechas disponibles, no
@@ -310,6 +316,35 @@ def normalizar_salida(salida: dict) -> dict:
     return salida
 
 
+# Mas de una busqueda por ticket no cambia la clasificacion y si la hace llegar
+# tarde: en produccion (ticket 117, 2026-12-04) el modelo hizo dos busquedas
+# extra para decidir `classification`, tardo ~2 minutos y core-api ya habia
+# empujado el ticket a GitHub sin `agent_output`. El prompt pide una sola
+# busqueda; esto lo garantiza aunque el modelo no obedezca. `temp:` vive solo
+# durante la invocacion, asi que el contador arranca en cero en cada ticket.
+_BUSQUEDAS = "temp:busquedas_ticket"
+MAX_BUSQUEDAS = 1
+
+
+def limitar_busquedas(tool, args: dict, tool_context) -> dict | None:
+    """before_tool_callback: corta las busquedas despues de la primera."""
+    if getattr(tool, "name", "") != "buscar_documentacion":
+        return None
+    hechas = tool_context.state.get(_BUSQUEDAS, 0)
+    if hechas >= MAX_BUSQUEDAS:
+        return {
+            "status": "limite",
+            "pasajes": [],
+            "detalle": (
+                "Ya consultaste la documentacion para este ticket. No busques "
+                "mas: decide con lo que ya leiste y las reglas del prompt, y "
+                "responde el JSON."
+            ),
+        }
+    tool_context.state[_BUSQUEDAS] = hechas + 1
+    return None
+
+
 def _normalizar_respuesta(
     callback_context: CallbackContext, llm_response: LlmResponse
 ) -> LlmResponse | None:
@@ -350,6 +385,7 @@ agent_ticket = Agent(
     instruction=_INSTRUCTION,
     tools=[buscar_documentacion],
     output_schema=TicketClassification,
+    before_tool_callback=limitar_busquedas,
     after_model_callback=_normalizar_respuesta,
     # Lo dejamos tambien en el state: si mas adelante un paso posterior (por
     # ejemplo, redactar la respuesta al usuario) vive en este mismo arbol, ya
