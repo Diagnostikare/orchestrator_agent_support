@@ -27,7 +27,7 @@
         {
           "rubric_id": "prioridad_del_sla",
           "rubric_content": {
-            "text_property": "severity y priority se justifican por el impacto real segun la matriz de severidad del SLA que el agente leyo con buscar_documentacion, no por la urgencia que declara el usuario. Un ticket que impidio al usuario recibir el servicio contratado no queda en 'low'. Los dos campos son coherentes entre si: S1 y S2 con priority 'high', S3 con 'medium', S4 con 'low'."
+            "text_property": "severity y priority se justifican por el impacto real, no por la urgencia que declara el usuario. Solo es S1 o S2 (priority 'high') si el usuario reporta una caida del servicio o un error del sistema explicito (404, 500, error del servidor, pantalla de error). Un servicio no recibido o una falla sin error visible es S3 ('medium'); dudas y solicitudes son S4 ('low'). Los dos campos son coherentes entre si: S1 y S2 con 'high', S3 con 'medium', S4 con 'low'."
           }
         },
         {

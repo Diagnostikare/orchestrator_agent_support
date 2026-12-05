@@ -68,3 +68,25 @@ def test_callback_ignora_llamadas_a_tools():
         types.Part(function_call=types.FunctionCall(name="buscar_documentacion", args={}))
     ]))
     assert _normalizar_respuesta(None, r) is None
+
+
+def test_limitar_busquedas_deja_pasar_solo_la_primera():
+    from types import SimpleNamespace
+
+    from agent.ticket import limitar_busquedas
+
+    tool = SimpleNamespace(name="buscar_documentacion")
+    contexto = SimpleNamespace(state={})
+    assert limitar_busquedas(tool, {"consulta": "matriz"}, contexto) is None
+    segunda = limitar_busquedas(tool, {"consulta": "otra"}, contexto)
+    assert segunda["status"] == "limite"
+    assert segunda["pasajes"] == []
+
+
+def test_limitar_busquedas_no_toca_otras_tools():
+    from types import SimpleNamespace
+
+    from agent.ticket import limitar_busquedas
+
+    contexto = SimpleNamespace(state={"temp:busquedas_ticket": 5})
+    assert limitar_busquedas(SimpleNamespace(name="otra_tool"), {}, contexto) is None
