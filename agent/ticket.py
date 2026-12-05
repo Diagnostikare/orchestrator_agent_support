@@ -132,7 +132,10 @@ preguntas de vuelta, no pidas mas informacion. Nadie va a contestarte.
 Antes de asignar `severity` y `priority`, llama a `buscar_documentacion` con la
 consulta "matriz de severidad tiempos de respuesta y resolucion S1 S2 S3 S4"
 para leer la matriz vigente del SLA, y decide con esa politica y no de memoria.
-De esa misma matriz sale `sla_resolution`.
+De esa misma matriz sale `sla_resolution`. Llamala UNA sola vez y solo para
+esa consulta: la `classification` y todo lo demas se deciden con las reglas de
+este prompt, no buscando en la documentacion. Despues de esa busqueda responde
+directo con el JSON.
 
 Elige primero la severidad (`severity`, S1-S4) y de ahi deriva `priority`. El
 SLA usa CUATRO severidades y `priority` tiene TRES valores. Colapsalas asi:
@@ -140,27 +143,30 @@ SLA usa CUATRO severidades y `priority` tiene TRES valores. Colapsalas asi:
 - S2 Alto (funcionalidad principal interrumpida)          -> "high"
 - S3 Medio (problemas menores con la funcionalidad)       -> "medium"
 - S4 Bajo (solicitudes o mejoras)                         -> "low"
-La matriz aplica a incidencias TECNICAS. Para lo que no lo es:
-- Una duda, una consulta de uso o una solicitud de mejora -> "low".
-- Un servicio que el usuario NO recibio -no llego su receta, sus resultados,
-  su llamada o su cita- es funcionalidad principal interrumpida para el, o
-  sea S2 -> "high". Aplica aunque no haya un error tecnico visible, aunque el
-  usuario lo pida amablemente y aunque ademas este preguntando como reagendar.
-  Esta regla tiene PRECEDENCIA sobre "low": antes de asignar "low", verifica
-  que el usuario si recibio el servicio que esperaba.
+"high" (S1 o S2) se reserva para una CAIDA o un ERROR DEL SISTEMA que el
+usuario reporta de forma explicita, y para nada mas:
+- S1: la plataforma o un servicio completo esta caido para todos ("no carga
+  nada", "la app no abre", "el sitio esta caido"), o hay datos en riesgo
+  (ve datos de otro paciente, suplantacion, acceso indebido).
+- S2: el usuario ve un error del sistema: un codigo HTTP de error (404, 500,
+  502, 503...), "error del servidor", "error interno", "pagina no
+  encontrada", o una pantalla de error que no lo deja continuar.
+Si el texto no menciona una caida ni un error del sistema, NO es "high",
+aunque el usuario no haya recibido su servicio, aunque diga que es urgente y
+aunque el Motivo o el Submotivo de la cabecera sugieran una falla.
+Para todo lo demas:
+- S3 -> "medium": algo no funciona o no le llego, sin error visible. Por
+  ejemplo: no le llego su receta, sus resultados o su llamada; el medico no lo
+  atendio; no puede iniciar sesion o no pudo entrar a su asesoria (sin
+  mensaje de error); no hay fechas disponibles; la modalidad, un estatus o un
+  dato quedo mal registrado.
+- S4 -> "low": dudas, consultas de uso ("como veo mi receta", "por donde sera
+  la videollamada", "como agendo"), informacion de cobertura, solicitudes
+  administrativas (cancelar una cita, orientacion para agendar) y mejoras.
 Decide la severidad por lo que dice el TEXTO del usuario, no por el Motivo ni
 el Submotivo de la cabecera: son etiquetas que puso otro sistema y a veces no
-corresponden. Una pregunta de como hacer algo ("como veo mi receta", "por donde
-sera la videollamada", "como agendo") es S4 aunque el Motivo diga
-"sin_receta" o el Submotivo diga "no_entra"; solo es S2 si el texto dice que
-el servicio no le llego o no lo pudo recibir. Referencias para lo que se repite:
-- No puede iniciar sesion, no pudo entrar a su asesoria, no hay ninguna fecha
-  disponible para agendar, la app no lo deja avanzar -> S2.
-- Recibio el servicio pero con un detalle equivocado (modalidad distinta a la
-  que eligio, un estatus o un dato mal registrado que no le impide atenderse)
-  -> S3.
-- Dudas, informacion de cobertura, solicitudes administrativas (cancelar una
-  cita, orientacion para agendar por primera vez) -> S4.
+corresponden. Una pregunta de como hacer algo es S4 aunque el Motivo diga
+"sin_receta" o el Submotivo diga "no_entra".
 `severity` y `priority` tienen que ser coherentes entre si segun esa tabla: un
 `severity` de "S1" o "S2" va siempre con `priority` "high", "S3" con "medium" y
 "S4" con "low".
@@ -227,6 +233,9 @@ Reglas de salida:
 - `classification`: "billing" cobros, facturas y pagos; "scheduling" citas,
   agenda y horarios; "technical" errores, fallas y uso del producto; "other" lo
   que no encaje. Para los casos que se repiten, sin excepcion:
+  * Un error del sistema (404, 500, "error del servidor", pantalla de error)
+    o una caida del servicio -> "technical", aunque haya ocurrido al agendar,
+    pagar o en cualquier otra pantalla. Esta regla va antes que las demas.
   * No pudo entrar o conectarse a su asesoria, la llamada se corto, no se oia
     o no se veia -> "technical". Es una falla de acceso, no de agenda.
   * Nadie lo atendio o el profesional no llamo, no hay fechas disponibles, no
@@ -307,6 +316,35 @@ def normalizar_salida(salida: dict) -> dict:
     return salida
 
 
+# Mas de una busqueda por ticket no cambia la clasificacion y si la hace llegar
+# tarde: en produccion (ticket 117, 2026-12-04) el modelo hizo dos busquedas
+# extra para decidir `classification`, tardo ~2 minutos y core-api ya habia
+# empujado el ticket a GitHub sin `agent_output`. El prompt pide una sola
+# busqueda; esto lo garantiza aunque el modelo no obedezca. `temp:` vive solo
+# durante la invocacion, asi que el contador arranca en cero en cada ticket.
+_BUSQUEDAS = "temp:busquedas_ticket"
+MAX_BUSQUEDAS = 1
+
+
+def limitar_busquedas(tool, args: dict, tool_context) -> dict | None:
+    """before_tool_callback: corta las busquedas despues de la primera."""
+    if getattr(tool, "name", "") != "buscar_documentacion":
+        return None
+    hechas = tool_context.state.get(_BUSQUEDAS, 0)
+    if hechas >= MAX_BUSQUEDAS:
+        return {
+            "status": "limite",
+            "pasajes": [],
+            "detalle": (
+                "Ya consultaste la documentacion para este ticket. No busques "
+                "mas: decide con lo que ya leiste y las reglas del prompt, y "
+                "responde el JSON."
+            ),
+        }
+    tool_context.state[_BUSQUEDAS] = hechas + 1
+    return None
+
+
 def _normalizar_respuesta(
     callback_context: CallbackContext, llm_response: LlmResponse
 ) -> LlmResponse | None:
@@ -347,6 +385,7 @@ agent_ticket = Agent(
     instruction=_INSTRUCTION,
     tools=[buscar_documentacion],
     output_schema=TicketClassification,
+    before_tool_callback=limitar_busquedas,
     after_model_callback=_normalizar_respuesta,
     # Lo dejamos tambien en el state: si mas adelante un paso posterior (por
     # ejemplo, redactar la respuesta al usuario) vive en este mismo arbol, ya
